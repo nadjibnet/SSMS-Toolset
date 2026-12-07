@@ -6,9 +6,11 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 using SsmsToolset.Data;
 
 namespace SsmsToolset.UI
@@ -40,12 +42,40 @@ namespace SsmsToolset.UI
         private Point _dragOffset;
         private bool _builderReady;
 
+        /// <summary>Every table/view that can be added; the picker filters this list.</summary>
+        private List<DatabaseObject> _builderTableSource = new List<DatabaseObject>();
+
+        /// <summary>Restarted on each keystroke; filters the picker once typing pauses.</summary>
+        private DispatcherTimer _builderFilterDebounce;
+
+        /// <summary>Guards the text changes the filter itself makes.</summary>
+        private bool _suppressBuilderFilter;
+
+        /// <summary>True while the last key was Backspace/Delete, so nothing is auto-completed.</summary>
+        private bool _builderDeleting;
+
+        /// <summary>Best-ranked match for what is typed; Enter commits it.</summary>
+        private DatabaseObject _builderTopMatch;
+
         private void InitializeBuilder()
         {
             BuilderGrid.ItemsSource = _builderRows;
             BuilderTableCombo.DisplayMemberPath = "FullName";
             JoinLeftTable.DisplayMemberPath = "Alias";
             JoinRightTable.DisplayMemberPath = "Alias";
+
+            // Filtering a few thousand names on every keystroke would stutter, so it
+            // runs 250 ms after typing stops — the same idea as the Objects search box.
+            _builderFilterDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            _builderFilterDebounce.Tick += (s, e) =>
+            {
+                _builderFilterDebounce.Stop();
+                ApplyBuilderTableFilter();
+            };
+
+            BuilderTableCombo.AddHandler(
+                TextBoxBase.TextChangedEvent, new TextChangedEventHandler(BuilderTableCombo_TextChanged));
+            BuilderTableCombo.PreviewKeyDown += BuilderTableCombo_PreviewKeyDown;
 
             BuilderCanvas.MouseMove += BuilderCanvas_MouseMove;
             BuilderCanvas.MouseLeftButtonUp += BuilderCanvas_MouseUp;
@@ -62,9 +92,180 @@ namespace SsmsToolset.UI
                 return;
             }
 
-            object selected = BuilderTableCombo.SelectedItem;
-            BuilderTableCombo.ItemsSource = _inventory.Where(o => o.IsTabular).ToList();
-            BuilderTableCombo.SelectedItem = selected;
+            _builderTableSource = _inventory.Where(o => o.IsTabular).ToList();
+
+            string typed = (BuilderTableCombo.Text ?? string.Empty).Trim();
+            if (typed.Length > 0)
+            {
+                ApplyBuilderTableFilter();
+                return;
+            }
+
+            _suppressBuilderFilter = true;
+            try
+            {
+                object selected = BuilderTableCombo.SelectedItem;
+                BuilderTableCombo.ItemsSource = _builderTableSource;
+                BuilderTableCombo.SelectedItem = selected;
+            }
+            finally
+            {
+                _suppressBuilderFilter = false;
+            }
+        }
+
+        // ── Table picker: substring match, inline completion, debounced ─────
+
+        private void BuilderTableCombo_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            _builderDeleting = e.Key == Key.Back || e.Key == Key.Delete;
+
+            if (e.Key != Key.Enter)
+            {
+                return;
+            }
+
+            // First Enter commits the best match (the name completes in the box),
+            // a second Enter on the resolved name adds the table.
+            if (SelectedBuilderTable() == null && _builderTopMatch != null)
+            {
+                _builderFilterDebounce.Stop();
+                CommitBuilderTable(_builderTopMatch);
+                e.Handled = true;
+                return;
+            }
+
+            if (SelectedBuilderTable() != null)
+            {
+                BuilderTableCombo.IsDropDownOpen = false;
+                BuilderAddTable_Click(sender, e);
+                e.Handled = true;
+            }
+        }
+
+        /// <summary>Selects one table in the picker and writes its full name into the box.</summary>
+        private void CommitBuilderTable(DatabaseObject table)
+        {
+            _suppressBuilderFilter = true;
+            try
+            {
+                if (!(BuilderTableCombo.ItemsSource is IEnumerable<DatabaseObject> items) || !items.Contains(table))
+                {
+                    BuilderTableCombo.ItemsSource = new List<DatabaseObject> { table };
+                }
+
+                BuilderTableCombo.SelectedItem = table;
+                BuilderTableCombo.IsDropDownOpen = false;
+                SetPickerText(table.FullName, table.FullName.Length);
+            }
+            finally
+            {
+                _suppressBuilderFilter = false;
+            }
+        }
+
+        private void BuilderTableCombo_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (_suppressBuilderFilter || !_builderReady)
+            {
+                return;
+            }
+
+            _builderFilterDebounce.Stop();
+            _builderFilterDebounce.Start();
+        }
+
+        /// <summary>
+        /// Shows every table whose name contains what was typed — prefix matches first
+        /// — opens the drop-down while there is a choice to make, completes the rest of
+        /// the name inline (the added part stays selected, so typing on replaces it),
+        /// and picks the item outright once a single one is left.
+        /// </summary>
+        private void ApplyBuilderTableFilter()
+        {
+            string typed = (BuilderTableCombo.Text ?? string.Empty).Trim();
+
+            _suppressBuilderFilter = true;
+            try
+            {
+                if (typed.Length == 0)
+                {
+                    BuilderTableCombo.ItemsSource = _builderTableSource;
+                    BuilderTableCombo.SelectedItem = null;
+                    BuilderTableCombo.IsDropDownOpen = false;
+                    return;
+                }
+
+                // Rank: the table name starting with what was typed beats the
+                // qualified name starting with it, which beats a match in the middle.
+                List<DatabaseObject> matches = _builderTableSource
+                    .Where(o => o.FullName.IndexOf(typed, StringComparison.OrdinalIgnoreCase) >= 0)
+                    .OrderBy(o => o.Name.StartsWith(typed, StringComparison.OrdinalIgnoreCase) ? 0
+                                : o.FullName.StartsWith(typed, StringComparison.OrdinalIgnoreCase) ? 1 : 2)
+                    .ThenBy(o => o.FullName, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                _builderTopMatch = matches.FirstOrDefault();
+
+                // Re-assigning ItemsSource clears the editable text, so it is restored below.
+                BuilderTableCombo.ItemsSource = matches;
+                BuilderTableCombo.SelectedItem = null;
+
+                if (matches.Count == 0)
+                {
+                    BuilderTableCombo.IsDropDownOpen = false;
+                    SetPickerText(typed, typed.Length);
+                    return;
+                }
+
+                if (matches.Count == 1)
+                {
+                    // Only one candidate left: take it, and keep the completed part
+                    // selected so another keystroke still replaces it.
+                    BuilderTableCombo.SelectedItem = matches[0];
+                    BuilderTableCombo.IsDropDownOpen = false;
+                    SetPickerText(matches[0].FullName, typed.Length);
+                    return;
+                }
+
+                BuilderTableCombo.IsDropDownOpen = true;
+
+                DatabaseObject first = matches[0];
+                bool canComplete = !_builderDeleting
+                    && first.FullName.StartsWith(typed, StringComparison.OrdinalIgnoreCase);
+
+                // Keep the user's own casing for the part they typed.
+                SetPickerText(
+                    canComplete ? typed + first.FullName.Substring(typed.Length) : typed,
+                    typed.Length);
+            }
+            finally
+            {
+                _suppressBuilderFilter = false;
+            }
+        }
+
+        /// <summary>
+        /// Writes the picker text and selects everything after <paramref name="caret"/>,
+        /// which is the completed tail when there is one.
+        /// </summary>
+        private void SetPickerText(string text, int caret)
+        {
+            TextBox box = BuilderPickerTextBox();
+            if (box == null)
+            {
+                BuilderTableCombo.Text = text;
+                return;
+            }
+
+            box.Text = text;
+            box.Select(Math.Min(caret, text.Length), Math.Max(0, text.Length - caret));
+        }
+
+        private TextBox BuilderPickerTextBox()
+        {
+            BuilderTableCombo.ApplyTemplate();
+            return BuilderTableCombo.Template?.FindName("PART_EditableTextBox", BuilderTableCombo) as TextBox;
         }
 
         // ── Tables ──────────────────────────────────────────────────────────

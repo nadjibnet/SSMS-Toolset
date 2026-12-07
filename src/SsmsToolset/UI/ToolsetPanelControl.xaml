@@ -358,9 +358,12 @@
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="Table" VerticalAlignment="Center"
                                            Foreground="{DynamicResource T.TextMuted}" FontSize="12" Margin="0,0,6,0"/>
+                                <!-- IsTextSearchEnabled is off: the panel does its own
+                                     substring matching and inline completion. -->
                                 <ComboBox x:Name="BuilderTableCombo" Width="260" Height="24" FontSize="12"
-                                          IsEditable="True" IsTextSearchEnabled="True" StaysOpenOnEdit="True"
-                                          ToolTip="Tables and views loaded in the Objects tab"/>
+                                          IsEditable="True" IsTextSearchEnabled="False" StaysOpenOnEdit="True"
+                                          MaxDropDownHeight="260"
+                                          ToolTip="Type any part of a table name; tables and views from the Objects tab"/>
                                 <Button x:Name="BuilderAddTableBtn" Content="Add table" Style="{StaticResource ToolBtn}"
                                         Margin="8,0,0,0" Click="BuilderAddTable_Click"/>
                                 <Button x:Name="BuilderAddJoinBtn" Content="Add join…" Style="{StaticResource ToolBtn}"
