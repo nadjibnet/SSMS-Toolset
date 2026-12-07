@@ -57,8 +57,11 @@
     <Compile Include="ToolsetPackage.cs" />
     <Compile Include="Data\DatabaseObject.cs" />
     <Compile Include="Data\DatabaseObjectService.cs" />
+    <Compile Include="Data\SchemaMetadataService.cs" />
     <Compile Include="Data\ScriptFolderNode.cs" />
     <Compile Include="Data\ScriptFolderScanner.cs" />
+    <Compile Include="Data\SelectQuery.cs" />
+    <Compile Include="Data\SelectQueryBuilder.cs" />
     <Compile Include="Data\SqlScriptGenerator.cs" />
     <Compile Include="Data\TabularExporter.cs" />
     <Compile Include="Data\TextNormalizer.cs" />
@@ -70,6 +73,10 @@
     <Compile Include="UI\ToolsetTheme.cs" />
     <Compile Include="UI\TextHighlighter.cs" />
     <Compile Include="UI\ToolsetPanelControl.xaml.cs">
+      <DependentUpon>UI\ToolsetPanelControl.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="UI\ToolsetPanelControl.Builder.cs">
       <DependentUpon>UI\ToolsetPanelControl.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>

@@ -1,6 +1,6 @@
 # SSMS-Toolset
 
-**Latest release: [v0.3.0](https://github.com/nadjibnet/SSMS-Toolset/releases/tag/0.3.0)** &nbsp;·&nbsp; [⬇ Download VSIX](https://github.com/nadjibnet/SSMS-Toolset/releases/download/0.3.0/SsmsToolset_0.3.0.vsix)
+**Latest release: [v0.5.0](https://github.com/nadjibnet/SSMS-Toolset/releases/tag/0.5.0)** &nbsp;·&nbsp; [⬇ Download VSIX](https://github.com/nadjibnet/SSMS-Toolset/releases/download/0.5.0/SsmsToolset_0.5.0.vsix)
 
 An open-source extension for **SQL Server Management Studio 22** that adds an
 **Azure Data Studio–style set of database tools** to the Object Explorer.
@@ -11,6 +11,9 @@ query window) that uses that database's own connection, where you can:
 - 🔍 quickly **search** database objects (tables, views, stored procedures, functions)
 - 📄 **script / get definition** of an object
 - ▶️ **Select Top 100** / **Select Top 1000** into a new query window
+- 🔗 build a **multi-table SELECT visually** — drop tables on a diagram, joins come
+  from the real foreign keys, tick columns, add filters and sorting, then open the
+  generated SQL in a query
 - 📁 keep your **own `.sql` script folder** as a menu — it is scanned automatically
   (folders become submenus), and clicking a script opens it in a new query
   (ready-made examples in [`samples/userscripts`](samples/userscripts))
@@ -41,10 +44,55 @@ query window) that uses that database's own connection, where you can:
       <sub><b>Options</b> — dark/light theme, open queries in a new SSMS query or the built-in tab, optional Columns/Params column</sub>
     </td>
   </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="samples/screen-builder.png"><img src="samples/screen-builder.png" width="420" alt="Visual SELECT builder"></a><br>
+      <sub><b>Builder</b> — tables on a diagram, joins taken from the foreign keys, column grid, and the SQL it writes for you</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="samples/screen-scripts.png"><img src="samples/screen-scripts.png" width="420" alt="User scripts menu"></a><br>
+      <sub><b>Scripts</b> — your own <code>.sql</code> folder, auto-scanned into a menu with submenus</sub>
+    </td>
+  </tr>
 </table>
 
-> **Status:** early development. See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the
-> phase-by-phase plan. We're at **Phase 0 (foundation)**.
+> **Status:** early development, but usable — the panel, object tools, query
+> builder and user scripts all run inside SSMS 22 today. See
+> [`docs/ROADMAP.md`](docs/ROADMAP.md) for what is done and what is next.
+
+---
+
+## The Builder tab
+
+A visual SELECT designer, in the spirit of the Visual Studio query designer:
+
+1. Pick a table in the picker — type **any part** of the name, the list filters as
+   you go, and a single remaining match is selected for you. **Add table** puts it
+   on the diagram.
+2. Add the next table: every **foreign key** between it and a table already on the
+   diagram becomes a join, drawn as a labelled line. Click the label to switch
+   between `INNER` / `LEFT` / `RIGHT` / `FULL`, or to remove the join. No foreign
+   key (or a view)? Use **Add join…** to pair two columns by hand.
+3. Tick the columns you want. Each one becomes a grid row where you set an alias,
+   whether it is in the `SELECT` list, sorting, and filters. A filter can be
+   written as `> 1000` or `LIKE 'A%'`, or as a bare value — `Paris` becomes
+   `= 'Paris'`, `NULL` becomes `IS NULL`.
+4. The SQL is regenerated as you work. **Open in query** sends it to a new query
+   — connected, *not executed*, like *Select Top 100* — and **Run** executes it in
+   the Query tab.
+
+A table that ends up with no join path is still added, but as a `CROSS JOIN` under
+an explicit `-- WARNING` comment, so a cartesian product can never happen quietly.
+
+## Your own scripts
+
+Point **`⚙ Options` → `Script folder…`** at a folder of `.sql` files and the
+**`Scripts ▾`** menu mirrors it: subfolders become submenus, `01_` prefixes order
+the entries and are stripped from the labels, underscores become spaces. The
+folder is rescanned on a configurable period (**Auto-scan**, default 15 minutes)
+and on demand with **`⟳ Refresh scripts`**. Clicking a script opens it in a query
+without running it. There is a ready-made library to try in
+[`samples/userscripts`](samples/userscripts).
 
 ---
 

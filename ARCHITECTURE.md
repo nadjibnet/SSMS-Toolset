@@ -88,6 +88,26 @@ the SSMS install directory (they are **not** on NuGet). We vendor a copy under
 > Microsoft** for SSMS 22. They are verified empirically against the shipped DLL
 > (via decompiler / reflection) as each phase lands, and pinned in `Ssms/`.
 
+## Feature components
+
+Two larger features follow the same rule as everything else: the logic lives in
+plain C# that can run (and be tested) without SSMS, and only the thin UI layer
+touches WPF.
+
+| Feature | Logic (no WPF, no host) | UI |
+| --- | --- | --- |
+| **User scripts menu** | `Data/ScriptFolderScanner.cs` walks the configured folder into a `ScriptFolderNode` tree with a change fingerprint; `Data/ScriptFolderNode.cs` is the model | `UI/ScriptMenuBuilder.cs` turns the tree into menu items; the panel owns the rescan timer |
+| **Visual SELECT builder** | `Data/SelectQuery.cs` is the design (tables, joins, grid rows); `Data/SelectQueryBuilder.cs` renders it to T-SQL; `Data/SchemaMetadataService.cs` reads columns and foreign keys | `UI/ToolsetPanelControl.Builder.cs` — diagram canvas, column grid, picker, delivery |
+
+Both scan/query on a background thread and touch the UI only on the dispatcher,
+so a slow folder (network, OneDrive) or a large catalog never freezes the panel.
+The builder's table picker also debounces its filtering by 250 ms.
+
+Generated SQL always leaves through the same seam as the object actions —
+`DeliverSql(sql, executeInToolset)` — so the *Open query in* preference decides
+between a native SSMS query window and the panel's own Query tab, and "open it
+but do not run it" stays one flag rather than a second code path.
+
 ## Data access (`Core`)
 
 `Core` talks to the database with the `IDbConnection` handed to it — no separate

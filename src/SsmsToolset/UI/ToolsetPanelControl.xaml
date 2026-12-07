@@ -336,6 +336,162 @@
             </TabItem>
 
             <!-- Query tab -->
+            <!-- Visual SELECT builder: diagram + column grid + generated SQL -->
+            <TabItem Header="Builder" x:Name="BuilderTab">
+                <Border Background="{DynamicResource T.Card}" BorderBrush="{DynamicResource T.Border}" BorderThickness="1"
+                        CornerRadius="6" Padding="12">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="2*" MinHeight="120"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*" MinHeight="90"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- Toolbar -->
+                        <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                            <Button x:Name="BuilderClearBtn" DockPanel.Dock="Right" Content="Clear"
+                                    Style="{StaticResource ToolBtn}" Margin="14,0,0,0" Click="BuilderClear_Click"/>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Table" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource T.TextMuted}" FontSize="12" Margin="0,0,6,0"/>
+                                <!-- IsTextSearchEnabled is off: the panel does its own
+                                     substring matching and inline completion. -->
+                                <ComboBox x:Name="BuilderTableCombo" Width="260" Height="24" FontSize="12"
+                                          IsEditable="True" IsTextSearchEnabled="False" StaysOpenOnEdit="True"
+                                          MaxDropDownHeight="260"
+                                          ToolTip="Type any part of a table name; tables and views from the Objects tab"/>
+                                <Button x:Name="BuilderAddTableBtn" Content="Add table" Style="{StaticResource ToolBtn}"
+                                        Margin="8,0,0,0" Click="BuilderAddTable_Click"/>
+                                <Button x:Name="BuilderAddJoinBtn" Content="Add join…" Style="{StaticResource ToolBtn}"
+                                        Margin="8,0,0,0" Click="BuilderAddJoinToggle_Click"
+                                        ToolTip="Join two tables by hand (for views, or when there is no foreign key)"/>
+                                <CheckBox x:Name="BuilderDistinct" Content="DISTINCT" VerticalAlignment="Center"
+                                          Foreground="{DynamicResource T.Text}" FontSize="12" Margin="16,0,0,0"
+                                          Click="BuilderOption_Changed"/>
+                                <TextBlock Text="TOP" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource T.TextMuted}" FontSize="12" Margin="16,0,6,0"/>
+                                <TextBox x:Name="BuilderTop" Width="60" Height="24" FontSize="12" Text="100"
+                                         Background="{DynamicResource T.Input}" Foreground="{DynamicResource T.Text}"
+                                         BorderBrush="{DynamicResource T.Border}"
+                                         TextChanged="BuilderTop_TextChanged"
+                                         ToolTip="0 or empty for no TOP clause"/>
+                            </StackPanel>
+                        </DockPanel>
+
+                        <!-- Manual join editor, hidden until "Add join…" is pressed -->
+                        <Border x:Name="BuilderJoinEditor" Grid.Row="1" Visibility="Collapsed"
+                                Background="{DynamicResource T.Input}" BorderBrush="{DynamicResource T.Border}"
+                                BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,0,0,8">
+                            <StackPanel Orientation="Horizontal">
+                                <ComboBox x:Name="JoinLeftTable"  Width="140" Height="24" FontSize="12"
+                                          SelectionChanged="JoinTable_Changed"/>
+                                <ComboBox x:Name="JoinLeftColumn" Width="130" Height="24" FontSize="12" Margin="6,0,0,0"/>
+                                <TextBlock Text="=" VerticalAlignment="Center" Margin="8,0,8,0"
+                                           Foreground="{DynamicResource T.Text}"/>
+                                <ComboBox x:Name="JoinRightTable"  Width="140" Height="24" FontSize="12"
+                                          SelectionChanged="JoinTable_Changed"/>
+                                <ComboBox x:Name="JoinRightColumn" Width="130" Height="24" FontSize="12" Margin="6,0,0,0"/>
+                                <ComboBox x:Name="JoinKindCombo" Width="110" Height="24" FontSize="12" Margin="12,0,0,0">
+                                    <ComboBoxItem Content="INNER" IsSelected="True"/>
+                                    <ComboBoxItem Content="LEFT"/>
+                                    <ComboBoxItem Content="RIGHT"/>
+                                    <ComboBoxItem Content="FULL"/>
+                                </ComboBox>
+                                <Button Content="Add" Style="{StaticResource ToolBtn}" Margin="12,0,0,0"
+                                        Click="BuilderAddJoin_Click"/>
+                                <Button Content="Cancel" Style="{StaticResource ToolBtn}" Margin="6,0,0,0"
+                                        Click="BuilderAddJoinToggle_Click"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Diagram -->
+                        <Border Grid.Row="2" Background="{DynamicResource T.Input}"
+                                BorderBrush="{DynamicResource T.Border}" BorderThickness="1" CornerRadius="4">
+                            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                                <Canvas x:Name="BuilderCanvas" Width="2000" Height="900" Background="Transparent"/>
+                            </ScrollViewer>
+                        </Border>
+
+                        <GridSplitter Grid.Row="3" Height="6" HorizontalAlignment="Stretch"
+                                      Background="Transparent" ResizeBehavior="PreviousAndNext"/>
+
+                        <!-- Column grid -->
+                        <DataGrid x:Name="BuilderGrid" Grid.Row="4"
+                                  AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False"
+                                  HeadersVisibility="Column" GridLinesVisibility="All"
+                                  Background="{DynamicResource T.Input}" Foreground="{DynamicResource T.Text}"
+                                  RowBackground="{DynamicResource T.Input}"
+                                  AlternatingRowBackground="{DynamicResource T.AltRow}"
+                                  BorderBrush="{DynamicResource T.Border}"
+                                  HorizontalGridLinesBrush="{DynamicResource T.GridLine}"
+                                  VerticalGridLinesBrush="{DynamicResource T.GridLine}"
+                                  ColumnHeaderStyle="{StaticResource HeaderStyle}"
+                                  CellStyle="{StaticResource CellStyle}"
+                                  FontSize="12" RowHeight="24">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Column" Binding="{Binding Display}" IsReadOnly="True" Width="190"/>
+                                <DataGridTextColumn Header="Alias"  Binding="{Binding Alias}" Width="120"/>
+                                <DataGridCheckBoxColumn Header="Output" Binding="{Binding Output, UpdateSourceTrigger=PropertyChanged}" Width="60"/>
+                                <DataGridTemplateColumn Header="Sort" Width="80">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ComboBox SelectedValue="{Binding Sort, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                      SelectedValuePath="Content" BorderThickness="0" FontSize="12"
+                                                      Background="Transparent">
+                                                <ComboBoxItem Content=""/>
+                                                <ComboBoxItem Content="Asc"/>
+                                                <ComboBoxItem Content="Desc"/>
+                                            </ComboBox>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Order"  Binding="{Binding SortOrder}" Width="55"/>
+                                <DataGridTextColumn Header="Filter" Binding="{Binding Filter}" Width="*"/>
+                                <DataGridTextColumn Header="Or..."  Binding="{Binding OrFilter}" Width="*"/>
+                                <DataGridTemplateColumn Header="" Width="34">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="✕" FontSize="11" Padding="4,0" Cursor="Hand"
+                                                    Background="Transparent" BorderThickness="0"
+                                                    Foreground="{DynamicResource T.TextMuted}"
+                                                    ToolTip="Remove this row"
+                                                    Click="BuilderRemoveColumn_Click"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <!-- Generated SQL -->
+                        <TextBox x:Name="BuilderSql" Grid.Row="5" Height="120" Margin="0,8,0,0"
+                                 IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                 FontFamily="Consolas" FontSize="12"
+                                 Background="{DynamicResource T.Input}" Foreground="{DynamicResource T.CodeText}"
+                                 BorderBrush="{DynamicResource T.Border}"/>
+
+                        <StackPanel Grid.Row="6" Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button x:Name="BuilderOpenBtn" Content="Open in query"
+                                    Background="{DynamicResource T.AccentBtnBg}" Foreground="{DynamicResource T.AccentBtnFg}"
+                                    BorderThickness="0" Padding="14,5" FontSize="12" Cursor="Hand"
+                                    Click="BuilderOpen_Click"
+                                    ToolTip="Open the SQL in a query without running it"/>
+                            <Button x:Name="BuilderRunBtn" Content="Run" Style="{StaticResource ToolBtn}"
+                                    Margin="8,0,0,0" Click="BuilderRun_Click"
+                                    ToolTip="Run it in the Query tab"/>
+                            <Button x:Name="BuilderCopyBtn" Content="Copy" Style="{StaticResource ToolBtn}"
+                                    Margin="8,0,0,0" Click="BuilderCopy_Click"/>
+                            <TextBlock x:Name="BuilderStatus" VerticalAlignment="Center" Margin="14,0,0,0"
+                                       FontSize="12" Foreground="{DynamicResource T.TextMuted}"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </TabItem>
+
             <TabItem Header="Query" x:Name="QueryTab">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -355,12 +511,19 @@
                                      AcceptsReturn="True" Height="90" TextWrapping="Wrap"
                                      VerticalScrollBarVisibility="Auto"
                                      Text="SELECT name, database_id, create_date&#x0A;FROM sys.databases&#x0A;ORDER BY name"/>
-                            <Button x:Name="ExecuteBtn"
-                                    Content="&#x25B6;  Execute"
-                                    Background="{DynamicResource T.AccentBtnBg}" Foreground="{DynamicResource T.AccentBtnFg}"
-                                    BorderThickness="0" Padding="18,6,18,6" Margin="0,10,0,0"
-                                    HorizontalAlignment="Left" FontSize="13" Cursor="Hand"
-                                    Click="ExecuteBtn_Click"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <Button x:Name="ExecuteBtn"
+                                        Content="&#x25B6;  Execute"
+                                        Background="{DynamicResource T.AccentBtnBg}" Foreground="{DynamicResource T.AccentBtnFg}"
+                                        BorderThickness="0" Padding="18,6,18,6"
+                                        FontSize="13" Cursor="Hand"
+                                        Click="ExecuteBtn_Click"/>
+                                <Button x:Name="ClearQueryBtn"
+                                        Content="Clear" Style="{StaticResource ToolBtn}"
+                                        Margin="8,0,0,0" Padding="18,6,18,6" FontSize="13"
+                                        Click="ClearQuery_Click"
+                                        ToolTip="Empty the editor and the results"/>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
 

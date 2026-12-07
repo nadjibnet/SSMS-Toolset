@@ -119,6 +119,7 @@ namespace SsmsToolset.UI
             _suppressToggle = false;
 
             ApplyColumnsParamsVisibility();
+            InitializeBuilder();
             LoadObjectsAsync();
             InitializeScriptsMenu();
 
@@ -708,6 +709,7 @@ namespace SsmsToolset.UI
                 // Re-render under the current search mode/term (definition search, if
                 // active, re-queries; otherwise the inventory is shown/filtered by name).
                 RunSearch();
+                PopulateBuilderTables();
             }
             catch (Exception ex)
             {
@@ -827,6 +829,17 @@ namespace SsmsToolset.UI
         // ── Query tab ───────────────────────────────────────────────────────
 
         private void ExecuteBtn_Click(object sender, RoutedEventArgs e) => RunCurrentQuery();
+
+        /// <summary>Empties the editor and the results, and puts the caret back in the box.</summary>
+        private void ClearQuery_Click(object sender, RoutedEventArgs e)
+        {
+            InputBox.Clear();
+            StatusText.Visibility = Visibility.Collapsed;
+            ResultGrid.ItemsSource = null;
+            _lastResult = null;
+            UpdateExportState();
+            InputBox.Focus();
+        }
 
         private void RunCurrentQuery()
         {
