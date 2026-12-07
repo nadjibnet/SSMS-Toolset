@@ -31,6 +31,10 @@ namespace SsmsToolset.UI
         private static bool _showFunctions = true;
         private static bool _showColumnsParams;
         private static bool _aboutBlinked;
+        private static string _scriptsFolder = string.Empty;
+        private static bool _scriptsAutoScanEnabled = true;
+        private static int _scriptsScanIntervalMinutes = 15;
+        private static int _scriptsMaxDepth = 4;
 
         static ToolsetSettings()
         {
@@ -83,12 +87,46 @@ namespace SsmsToolset.UI
             set => Set(ref _showColumnsParams, value);
         }
 
+        /// <summary>
+        /// Folder of the user's own *.sql scripts, scanned and mirrored into the
+        /// "Scripts" menu. Empty means the feature is off.
+        /// </summary>
+        public static string ScriptsFolder
+        {
+            get => _scriptsFolder;
+            set => Set(ref _scriptsFolder, value ?? string.Empty);
+        }
+
+        /// <summary>Whether the scripts folder is rescanned periodically.</summary>
+        public static bool ScriptsAutoScanEnabled
+        {
+            get => _scriptsAutoScanEnabled;
+            set => Set(ref _scriptsAutoScanEnabled, value);
+        }
+
+        /// <summary>Minutes between automatic rescans; clamped to 1..1440.</summary>
+        public static int ScriptsScanIntervalMinutes
+        {
+            get => _scriptsScanIntervalMinutes;
+            set => Set(ref _scriptsScanIntervalMinutes, Clamp(value, 1, 1440));
+        }
+
+        /// <summary>How many subfolder levels are mirrored as submenus; clamped to 1..10.</summary>
+        public static int ScriptsMaxDepth
+        {
+            get => _scriptsMaxDepth;
+            set => Set(ref _scriptsMaxDepth, Clamp(value, 1, 10));
+        }
+
         /// <summary>True once the About button has done its one-time attention blink.</summary>
         public static bool AboutBlinked
         {
             get => _aboutBlinked;
             set => Set(ref _aboutBlinked, value);
         }
+
+        private static int Clamp(int value, int min, int max)
+            => value < min ? min : (value > max ? max : value);
 
         private static void Set<T>(ref T field, T value)
         {
@@ -150,6 +188,18 @@ namespace SsmsToolset.UI
                         case "aboutblinked":
                             if (bool.TryParse(value, out bool ab)) _aboutBlinked = ab;
                             break;
+                        case "scriptsfolder":
+                            _scriptsFolder = value;
+                            break;
+                        case "scriptsautoscanenabled":
+                            if (bool.TryParse(value, out bool sa)) _scriptsAutoScanEnabled = sa;
+                            break;
+                        case "scriptsscanintervalminutes":
+                            if (int.TryParse(value, out int si)) _scriptsScanIntervalMinutes = Clamp(si, 1, 1440);
+                            break;
+                        case "scriptsmaxdepth":
+                            if (int.TryParse(value, out int sd)) _scriptsMaxDepth = Clamp(sd, 1, 10);
+                            break;
                     }
                 }
             }
@@ -177,7 +227,11 @@ namespace SsmsToolset.UI
                     $"ShowProcedures={_showProcedures}\r\n" +
                     $"ShowFunctions={_showFunctions}\r\n" +
                     $"ShowColumnsParams={_showColumnsParams}\r\n" +
-                    $"AboutBlinked={_aboutBlinked}\r\n";
+                    $"AboutBlinked={_aboutBlinked}\r\n" +
+                    $"ScriptsFolder={_scriptsFolder}\r\n" +
+                    $"ScriptsAutoScanEnabled={_scriptsAutoScanEnabled}\r\n" +
+                    $"ScriptsScanIntervalMinutes={_scriptsScanIntervalMinutes}\r\n" +
+                    $"ScriptsMaxDepth={_scriptsMaxDepth}\r\n";
                 File.WriteAllText(SettingsPath, contents);
             }
             catch

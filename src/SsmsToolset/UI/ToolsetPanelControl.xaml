@@ -139,6 +139,18 @@
                             <MenuItem Header="Objects list" IsEnabled="False"/>
                             <MenuItem x:Name="ShowColumnsItem" Header="Show Columns/Params column (slower load)"
                                       IsCheckable="True" Click="ShowColumns_Click"/>
+                            <Separator/>
+                            <MenuItem Header="User scripts" IsEnabled="False"/>
+                            <MenuItem x:Name="ScriptsFolderItem" Header="Script folder..." Click="ScriptsFolder_Click"/>
+                            <MenuItem x:Name="ScriptsAutoScanItem" Header="Auto-scan" IsCheckable="True" Click="ScriptsAutoScan_Click"/>
+                            <MenuItem Header="Scan every">
+                                <MenuItem x:Name="ScriptsEvery1"  Header="1 minute"   IsCheckable="True" Tag="1"  Click="ScriptsInterval_Click"/>
+                                <MenuItem x:Name="ScriptsEvery5"  Header="5 minutes"  IsCheckable="True" Tag="5"  Click="ScriptsInterval_Click"/>
+                                <MenuItem x:Name="ScriptsEvery15" Header="15 minutes" IsCheckable="True" Tag="15" Click="ScriptsInterval_Click"/>
+                                <MenuItem x:Name="ScriptsEvery30" Header="30 minutes" IsCheckable="True" Tag="30" Click="ScriptsInterval_Click"/>
+                                <MenuItem x:Name="ScriptsEvery60" Header="60 minutes" IsCheckable="True" Tag="60" Click="ScriptsInterval_Click"/>
+                            </MenuItem>
+                            <MenuItem x:Name="OpenScriptsFolderItem" Header="Open scripts folder" Click="OpenScriptsFolder_Click"/>
                         </ContextMenu>
                     </Button.ContextMenu>
                 </Button>
@@ -185,6 +197,14 @@
                                     <ContextMenu>
                                         <MenuItem Header="Show Migrations" Click="ShowMigrations_Click"/>
                                     </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
+                            <Button x:Name="ScriptsBtn" DockPanel.Dock="Right"
+                                    Content="Scripts &#x25BE;" Style="{StaticResource ToolBtn}"
+                                    Margin="14,0,0,0" Click="ScriptsBtn_Click"
+                                    ToolTip="Your own .sql scripts (set the folder in Options)">
+                                <Button.ContextMenu>
+                                    <ContextMenu/>
                                 </Button.ContextMenu>
                             </Button>
                             <StackPanel Orientation="Horizontal">
