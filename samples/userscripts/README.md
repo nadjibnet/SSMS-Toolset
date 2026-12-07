@@ -15,6 +15,11 @@ as a menu item; every subfolder becomes a submenu.
 The folder is rescanned automatically (**Options → Auto-scan**, default every
 15 minutes) and on demand via **`⟳ Refresh scripts`** at the bottom of the menu.
 
+<p align="center">
+  <a href="../screen-scripts.png"><img src="../screen-scripts.png" width="430" alt="The Scripts menu built from this folder"></a><br>
+  <sub>This folder, as the Toolset shows it.</sub>
+</p>
+
 ## What the menu looks like
 
 ```
