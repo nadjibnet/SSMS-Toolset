@@ -1,6 +1,6 @@
 # SSMS-Toolset
 
-**Latest release: [v0.2.4](https://github.com/nadjibnet/SSMS-Toolset/releases/tag/0.2.4)** &nbsp;·&nbsp; [⬇ Download VSIX](https://github.com/nadjibnet/SSMS-Toolset/releases/download/0.2.4/SsmsToolset_0.2.4.vsix)
+**Latest release: [v0.3.0](https://github.com/nadjibnet/SSMS-Toolset/releases/tag/0.3.0)** &nbsp;·&nbsp; [⬇ Download VSIX](https://github.com/nadjibnet/SSMS-Toolset/releases/download/0.3.0/SsmsToolset_0.3.0.vsix)
 
 An open-source extension for **SQL Server Management Studio 22** that adds an
 **Azure Data Studio–style set of database tools** to the Object Explorer.
@@ -11,6 +11,9 @@ query window) that uses that database's own connection, where you can:
 - 🔍 quickly **search** database objects (tables, views, stored procedures, functions)
 - 📄 **script / get definition** of an object
 - ▶️ **Select Top 100** / **Select Top 1000** into a new query window
+- 📁 keep your **own `.sql` script folder** as a menu — it is scanned automatically
+  (folders become submenus), and clicking a script opens it in a new query
+  (ready-made examples in [`samples/userscripts`](samples/userscripts))
 - …and more tools over time (see the roadmap).
 
 ## Screenshots
@@ -91,7 +94,7 @@ keeps them:
   password, when that auth mode is in use) is held **in memory only**, for the life
   of the panel. The only file the tool writes to `%LocalAppData%\SsmsToolset\` is
   `settings.ini`, which stores **UI preferences only** (theme, query target, column
-  toggles) — never connection or credential data.
+  toggles, and the path of your script folder) — never connection or credential data.
 - **No logging.** The tool has no log files and writes no diagnostic/telemetry data,
   so credentials and query contents cannot leak through logs.
 - **`TrustServerCertificate` is enabled** for the tool's own reconnection to the

@@ -57,12 +57,15 @@
     <Compile Include="ToolsetPackage.cs" />
     <Compile Include="Data\DatabaseObject.cs" />
     <Compile Include="Data\DatabaseObjectService.cs" />
+    <Compile Include="Data\ScriptFolderNode.cs" />
+    <Compile Include="Data\ScriptFolderScanner.cs" />
     <Compile Include="Data\SqlScriptGenerator.cs" />
     <Compile Include="Data\TabularExporter.cs" />
     <Compile Include="Data\TextNormalizer.cs" />
     <Compile Include="Ssms\SsmsConnectionResolver.cs" />
     <Compile Include="Ssms\SsmsQueryLauncher.cs" />
     <Compile Include="ToolWindow\ToolsetWindowPane.cs" />
+    <Compile Include="UI\ScriptMenuBuilder.cs" />
     <Compile Include="UI\ToolsetSettings.cs" />
     <Compile Include="UI\ToolsetTheme.cs" />
     <Compile Include="UI\TextHighlighter.cs" />

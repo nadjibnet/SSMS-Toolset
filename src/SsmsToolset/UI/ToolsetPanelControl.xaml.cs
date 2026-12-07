@@ -120,6 +120,7 @@ namespace SsmsToolset.UI
 
             ApplyColumnsParamsVisibility();
             LoadObjectsAsync();
+            InitializeScriptsMenu();
 
             Loaded += (s, e) => MaybeBlinkAboutButton();
         }
@@ -240,6 +241,8 @@ namespace SsmsToolset.UI
             TargetSsmsItem.IsChecked = ToolsetSettings.QueryTarget == QueryTarget.NewSsmsQuery;
 
             ShowColumnsItem.IsChecked = ToolsetSettings.ShowColumnsParams;
+
+            SyncScriptsOptionChecks();
         }
 
         private void ShowColumns_Click(object sender, RoutedEventArgs e)
@@ -284,6 +287,220 @@ namespace SsmsToolset.UI
         {
             ToolsetSettings.QueryTarget = _openInSsmsQuery != null ? QueryTarget.NewSsmsQuery : QueryTarget.ToolsetTab;
             SyncOptionChecks();
+        }
+
+        // ── User scripts menu ───────────────────────────────────────────────
+
+        /// <summary>Rescans the user's script folder on the configured period.</summary>
+        private DispatcherTimer _scriptsScanTimer;
+
+        /// <summary>Latest scan of the script folder; null until the first one lands.</summary>
+        private ScriptFolderScanResult _scriptsScan;
+
+        private DateTime? _scriptsScanTime;
+        private bool _scriptsScanning;
+
+        /// <summary>The "Last scan: …" item, refreshed in place when nothing changed.</summary>
+        private MenuItem _scriptsFooterItem;
+
+        private void InitializeScriptsMenu()
+        {
+            _scriptsScanTimer = new DispatcherTimer();
+            _scriptsScanTimer.Tick += (s, e) => ScanScriptsAsync(force: false);
+
+            RebuildScriptsMenu();
+            ApplyScriptsTimer();
+            ScanScriptsAsync(force: true);
+
+            // The tool window unloads the panel when it is hidden; don't keep ticking then.
+            Loaded += (s, e) => { ApplyScriptsTimer(); ScanScriptsAsync(force: false); };
+            Unloaded += (s, e) => _scriptsScanTimer.Stop();
+        }
+
+        /// <summary>Starts, restarts or stops the periodic scan from the current settings.</summary>
+        private void ApplyScriptsTimer()
+        {
+            _scriptsScanTimer.Stop();
+
+            if (!ToolsetSettings.ScriptsAutoScanEnabled || string.IsNullOrWhiteSpace(ToolsetSettings.ScriptsFolder))
+            {
+                return;
+            }
+
+            _scriptsScanTimer.Interval = TimeSpan.FromMinutes(ToolsetSettings.ScriptsScanIntervalMinutes);
+            _scriptsScanTimer.Start();
+        }
+
+        /// <summary>
+        /// Scans the folder off the UI thread, then rebuilds the menu — but only when the
+        /// contents actually changed (or the user asked), and never while the menu is open.
+        /// </summary>
+        private async void ScanScriptsAsync(bool force)
+        {
+            if (_scriptsScanning || (!force && ScriptsBtn.ContextMenu?.IsOpen == true))
+            {
+                return;
+            }
+
+            _scriptsScanning = true;
+            try
+            {
+                string folder = ToolsetSettings.ScriptsFolder;
+                int depth = ToolsetSettings.ScriptsMaxDepth;
+
+                ScriptFolderScanResult result = await Task.Run(() => ScriptFolderScanner.Scan(folder, depth));
+
+                bool changed = _scriptsScan == null || _scriptsScan.Fingerprint != result.Fingerprint;
+                _scriptsScan = result;
+                _scriptsScanTime = DateTime.Now;
+
+                if (changed || force)
+                {
+                    RebuildScriptsMenu();
+                }
+                else if (_scriptsFooterItem != null)
+                {
+                    _scriptsFooterItem.Header = $"Last scan: {_scriptsScanTime:HH:mm} · {result.FileCount} script(s)";
+                }
+            }
+            catch (Exception ex)
+            {
+                _scriptsScan = ScriptFolderScanResult.Failed("Scan failed: " + ex.Message);
+                RebuildScriptsMenu();
+            }
+            finally
+            {
+                _scriptsScanning = false;
+            }
+        }
+
+        private void RebuildScriptsMenu()
+        {
+            ContextMenu menu = ScriptsBtn.ContextMenu;
+            if (menu == null)
+            {
+                return;
+            }
+
+            menu.Items.Clear();
+            foreach (Control item in ScriptMenuBuilder.Build(_scriptsScan, _scriptsScanTime, ScriptItem_Click, RefreshScripts_Click))
+            {
+                menu.Items.Add(item);
+            }
+
+            _scriptsFooterItem = menu.Items.Count > 0
+                ? menu.Items[menu.Items.Count - 1] as MenuItem
+                : null;
+        }
+
+        private void ScriptsBtn_Click(object sender, RoutedEventArgs e)
+        {
+            ScriptsBtn.ContextMenu.PlacementTarget = ScriptsBtn;
+            ScriptsBtn.ContextMenu.Placement = PlacementMode.Bottom;
+            ScriptsBtn.ContextMenu.IsOpen = true;
+        }
+
+        /// <summary>
+        /// Opens the clicked script in a query — same delivery as the object actions
+        /// (Select Top 100/1000), but never executed: the SQL is just loaded.
+        /// </summary>
+        private void ScriptItem_Click(object sender, RoutedEventArgs e)
+        {
+            string path = (sender as MenuItem)?.Tag as string;
+            if (string.IsNullOrEmpty(path))
+            {
+                return;
+            }
+
+            try
+            {
+                DeliverSql(ScriptFolderScanner.ReadScript(path), executeInToolset: false);
+            }
+            catch (Exception ex)
+            {
+                MainTabs.SelectedItem = QueryTab;
+                InputBox.Text = $"-- Could not read {path}\n-- {ex.Message}";
+            }
+        }
+
+        private void RefreshScripts_Click(object sender, RoutedEventArgs e) => ScanScriptsAsync(force: true);
+
+        private void ScriptsFolder_Click(object sender, RoutedEventArgs e)
+        {
+            using (var dialog = new System.Windows.Forms.FolderBrowserDialog())
+            {
+                dialog.Description = "Folder containing your .sql scripts";
+                dialog.ShowNewFolderButton = false;
+
+                string current = ToolsetSettings.ScriptsFolder;
+                if (!string.IsNullOrWhiteSpace(current) && Directory.Exists(current))
+                {
+                    dialog.SelectedPath = current;
+                }
+
+                if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+                {
+                    return;
+                }
+
+                ToolsetSettings.ScriptsFolder = dialog.SelectedPath;
+            }
+
+            ApplyScriptsTimer();
+            ScanScriptsAsync(force: true);
+        }
+
+        private void ScriptsAutoScan_Click(object sender, RoutedEventArgs e)
+        {
+            ToolsetSettings.ScriptsAutoScanEnabled = ScriptsAutoScanItem.IsChecked == true;
+            ApplyScriptsTimer();
+            SyncOptionChecks();
+        }
+
+        private void ScriptsInterval_Click(object sender, RoutedEventArgs e)
+        {
+            if ((sender as MenuItem)?.Tag is string tag && int.TryParse(tag, out int minutes))
+            {
+                ToolsetSettings.ScriptsScanIntervalMinutes = minutes;
+                ApplyScriptsTimer();
+            }
+
+            SyncOptionChecks();
+        }
+
+        private void OpenScriptsFolder_Click(object sender, RoutedEventArgs e)
+        {
+            string folder = ToolsetSettings.ScriptsFolder;
+            if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+            {
+                return;
+            }
+
+            try
+            {
+                Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+            }
+            catch (Exception)
+            {
+                // Explorer unavailable: nothing useful to do, and no reason to nag.
+            }
+        }
+
+        private void SyncScriptsOptionChecks()
+        {
+            bool hasFolder = !string.IsNullOrWhiteSpace(ToolsetSettings.ScriptsFolder);
+
+            ScriptsFolderItem.ToolTip = hasFolder ? ToolsetSettings.ScriptsFolder : "No folder set";
+            ScriptsAutoScanItem.IsChecked = ToolsetSettings.ScriptsAutoScanEnabled;
+            ScriptsAutoScanItem.IsEnabled = hasFolder;
+            OpenScriptsFolderItem.IsEnabled = hasFolder && Directory.Exists(ToolsetSettings.ScriptsFolder);
+
+            int interval = ToolsetSettings.ScriptsScanIntervalMinutes;
+            ScriptsEvery1.IsChecked = interval == 1;
+            ScriptsEvery5.IsChecked = interval == 5;
+            ScriptsEvery15.IsChecked = interval == 15;
+            ScriptsEvery30.IsChecked = interval == 30;
+            ScriptsEvery60.IsChecked = interval == 60;
         }
 
         // ── Object actions (row context menu) ───────────────────────────────
