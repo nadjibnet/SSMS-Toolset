@@ -830,6 +830,17 @@ namespace SsmsToolset.UI
 
         private void ExecuteBtn_Click(object sender, RoutedEventArgs e) => RunCurrentQuery();
 
+        /// <summary>Empties the editor and the results, and puts the caret back in the box.</summary>
+        private void ClearQuery_Click(object sender, RoutedEventArgs e)
+        {
+            InputBox.Clear();
+            StatusText.Visibility = Visibility.Collapsed;
+            ResultGrid.ItemsSource = null;
+            _lastResult = null;
+            UpdateExportState();
+            InputBox.Focus();
+        }
+
         private void RunCurrentQuery()
         {
             string sql = InputBox.Text?.Trim();
