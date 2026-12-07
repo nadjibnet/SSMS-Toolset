@@ -1,6 +1,6 @@
 # SSMS-Toolset
 
-**Latest release: [v0.3.0](https://github.com/nadjibnet/SSMS-Toolset/releases/tag/0.3.0)** &nbsp;·&nbsp; [⬇ Download VSIX](https://github.com/nadjibnet/SSMS-Toolset/releases/download/0.3.0/SsmsToolset_0.3.0.vsix)
+**Latest release: [v0.4.0](https://github.com/nadjibnet/SSMS-Toolset/releases/tag/0.4.0)** &nbsp;·&nbsp; [⬇ Download VSIX](https://github.com/nadjibnet/SSMS-Toolset/releases/download/0.4.0/SsmsToolset_0.4.0.vsix)
 
 An open-source extension for **SQL Server Management Studio 22** that adds an
 **Azure Data Studio–style set of database tools** to the Object Explorer.
@@ -11,6 +11,9 @@ query window) that uses that database's own connection, where you can:
 - 🔍 quickly **search** database objects (tables, views, stored procedures, functions)
 - 📄 **script / get definition** of an object
 - ▶️ **Select Top 100** / **Select Top 1000** into a new query window
+- 🔗 build a **multi-table SELECT visually** — drop tables on a diagram, joins come
+  from the real foreign keys, tick columns, add filters and sorting, then open the
+  generated SQL in a query
 - 📁 keep your **own `.sql` script folder** as a menu — it is scanned automatically
   (folders become submenus), and clicking a script opens it in a new query
   (ready-made examples in [`samples/userscripts`](samples/userscripts))

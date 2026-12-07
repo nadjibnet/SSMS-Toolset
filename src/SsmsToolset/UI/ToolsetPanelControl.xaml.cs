@@ -119,6 +119,7 @@ namespace SsmsToolset.UI
             _suppressToggle = false;
 
             ApplyColumnsParamsVisibility();
+            InitializeBuilder();
             LoadObjectsAsync();
             InitializeScriptsMenu();
 
@@ -708,6 +709,7 @@ namespace SsmsToolset.UI
                 // Re-render under the current search mode/term (definition search, if
                 // active, re-queries; otherwise the inventory is shown/filtered by name).
                 RunSearch();
+                PopulateBuilderTables();
             }
             catch (Exception ex)
             {
