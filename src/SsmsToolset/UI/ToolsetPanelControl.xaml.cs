@@ -116,7 +116,12 @@ namespace SsmsToolset.UI
             ToggleViews.IsChecked = ToolsetSettings.ShowViews;
             ToggleProcedures.IsChecked = ToolsetSettings.ShowProcedures;
             ToggleFunctions.IsChecked = ToolsetSettings.ShowFunctions;
+            SearchIncludeColumns.IsChecked = ToolsetSettings.SearchIncludeColumns;
             _suppressToggle = false;
+
+            TrackCellClicks(ObjectsGrid);
+            TrackCellClicks(ResultGrid);
+            TrackCellClicks(BuilderGrid);
 
             ApplyColumnsParamsVisibility();
             InitializeBuilder();
@@ -726,6 +731,150 @@ namespace SsmsToolset.UI
             _columnsHighlightDebounce.Start();
         }
 
+        // ── Copy (every data grid) ──────────────────────────────────────────
+
+        /// <summary>Text of the cell last right-clicked, in whichever grid it was.</summary>
+        private string _lastCellText = string.Empty;
+
+        /// <summary>The row and grid that cell belonged to, for "Copy full line".</summary>
+        private DataGridRow _lastRow;
+
+        private DataGrid _lastGrid;
+
+        /// <summary>
+        /// Makes a grid remember the cell under a right-click, so the "Copy" item of
+        /// its context menu knows which value to copy. Menus live on the grid (or,
+        /// for the objects list, on the row), neither of which carries the cell.
+        /// </summary>
+        private void TrackCellClicks(DataGrid grid)
+        {
+            grid.PreviewMouseRightButtonDown += (s, e) =>
+            {
+                var source = e.OriginalSource as DependencyObject;
+                _lastCellText = CellTextAt(source);
+                _lastRow = Ancestor<DataGridRow>(source);
+                _lastGrid = grid;
+            };
+        }
+
+        private static string CellTextAt(DependencyObject source)
+            => Ancestor<DataGridCell>(source) is DataGridCell cell ? CellText(cell) : string.Empty;
+
+        /// <summary>Walks up the tree (visual, then logical) to the nearest T.</summary>
+        private static T Ancestor<T>(DependencyObject source) where T : DependencyObject
+        {
+            while (source != null && !(source is T))
+            {
+                source = source is Visual || source is System.Windows.Media.Media3D.Visual3D
+                    ? VisualTreeHelper.GetParent(source)
+                    : LogicalTreeHelper.GetParent(source);
+            }
+
+            return source as T;
+        }
+
+        private static string CellText(DataGridCell cell) => ContentText(cell.Content);
+
+        private static string ContentText(object content)
+        {
+            switch (content)
+            {
+                case null: return string.Empty;
+                case TextBlock text: return text.Text;
+                case TextBox box: return box.Text;
+                case CheckBox check: return check.IsChecked == true ? "True" : "False";
+                case string plain: return plain;
+            }
+
+            // A templated cell (the Columns/Params column, the builder's Sort box, …)
+            // holds a presenter whose Content is the *row* object, so ToString() would
+            // give a type name. Read what is actually rendered instead.
+            if (content is DependencyObject element)
+            {
+                string rendered = RenderedText(element).Trim();
+                if (rendered.Length > 0)
+                {
+                    return rendered;
+                }
+
+                return content is ContentPresenter presenter && presenter.Content is string presented
+                    ? presented
+                    : string.Empty;
+            }
+
+            return content.ToString();
+        }
+
+        /// <summary>Concatenates the text of every text-bearing element below this one.</summary>
+        private static string RenderedText(DependencyObject element)
+        {
+            switch (element)
+            {
+                case TextBlock text: return text.Text;
+                case TextBox box: return box.Text;
+                case CheckBox check: return check.IsChecked == true ? "True" : "False";
+                case ComboBox combo: return combo.Text;
+            }
+
+            var parts = new List<string>();
+            int count = VisualTreeHelper.GetChildrenCount(element);
+            for (int i = 0; i < count; i++)
+            {
+                string part = RenderedText(VisualTreeHelper.GetChild(element, i));
+                if (!string.IsNullOrEmpty(part))
+                {
+                    parts.Add(part);
+                }
+            }
+
+            return string.Join(" ", parts);
+        }
+
+        private void CopyCell_Click(object sender, RoutedEventArgs e) => CopyToClipboard(_lastCellText);
+
+        /// <summary>
+        /// Copies every visible cell of the right-clicked row, tab separated — the same
+        /// layout the Query tab's Copy button produces, so it pastes into a sheet.
+        /// </summary>
+        private void CopyRow_Click(object sender, RoutedEventArgs e)
+        {
+            if (_lastRow == null || _lastGrid == null)
+            {
+                return;
+            }
+
+            var values = _lastGrid.Columns
+                .Where(c => c.Visibility == Visibility.Visible)
+                .OrderBy(c => c.DisplayIndex)
+                .Select(c => ContentText(c.GetCellContent(_lastRow)))
+                .ToList();
+
+            CopyToClipboard(string.Join("\t", values));
+        }
+
+        private static void CopyToClipboard(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return;
+            }
+
+            try
+            {
+                Clipboard.SetText(text);
+            }
+            catch (Exception)
+            {
+                // The clipboard can be held by another process; nothing worth a dialog.
+            }
+        }
+
+        private void SearchIncludeColumns_Click(object sender, RoutedEventArgs e)
+        {
+            ToolsetSettings.SearchIncludeColumns = SearchIncludeColumns.IsChecked == true;
+            RunSearch();
+        }
+
         private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
         {
             SearchPlaceholder.Visibility =
@@ -738,6 +887,8 @@ namespace SsmsToolset.UI
 
         private void SearchMode_Click(object sender, RoutedEventArgs e)
         {
+            // Definition search works on bodies, so column names add nothing there.
+            SearchIncludeColumns.IsEnabled = SearchInDefinitions.IsChecked != true;
             _searchInDefinitions = SearchInDefinitions.IsChecked == true;
             SearchPlaceholder.Text = _searchInDefinitions
                 ? "Search inside definitions (views, procs, functions)..."
@@ -774,6 +925,32 @@ namespace SsmsToolset.UI
                         ToolsetSettings.ShowProcedures,
                         ToolsetSettings.ShowFunctions));
                     SetObjects(hits);
+                }
+                catch (Exception ex)
+                {
+                    ObjectsStatus.Text = "Search error: " + ex.Message;
+                    return;
+                }
+            }
+            else if (ToolsetSettings.SearchIncludeColumns && term.Length > 0)
+            {
+                // Name matches, plus every table/view carrying a column with that name.
+                // The merge happens here so an object matched by name is never lost.
+                _searchTerm = string.Empty;
+                ObjectsStatus.Text = "Searching names and columns...";
+                try
+                {
+                    HashSet<int> owners = await Task.Run(() => DatabaseObjectService.SearchColumnOwners(
+                        _connectionString,
+                        term,
+                        ToolsetSettings.ShowTables,
+                        ToolsetSettings.ShowViews));
+
+                    string normalized = TextNormalizer.Normalize(term);
+                    SetObjects(_inventory
+                        .Where(o => owners.Contains(o.ObjectId)
+                                    || (o.SearchKey != null && o.SearchKey.Contains(normalized)))
+                        .ToList());
                 }
                 catch (Exception ex)
                 {
@@ -1116,6 +1293,7 @@ namespace SsmsToolset.UI
             copyItem.CommandTarget = grid;
             grid.ContextMenu = new ContextMenu();
             grid.ContextMenu.Items.Add(copyItem);
+
             return grid;
         }
 

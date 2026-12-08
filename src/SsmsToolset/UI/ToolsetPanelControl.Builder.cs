@@ -497,6 +497,7 @@ namespace SsmsToolset.UI
 
             var body = new StackPanel();
             body.Children.Add(headerBorder);
+            body.Children.Add(BuildColumnFilterBox(columns, scroll));
             body.Children.Add(scroll);
 
             var card = new Border
@@ -510,6 +511,65 @@ namespace SsmsToolset.UI
             card.SetResourceReference(Border.BorderBrushProperty, "T.Border");
 
             return card;
+        }
+
+        /// <summary>
+        /// The little filter box under a card's title: typing in it hides the columns
+        /// of that card whose name does not contain the text. Purely visual — a column
+        /// hidden by the filter keeps its tick and stays in the query.
+        /// </summary>
+        private TextBox BuildColumnFilterBox(Panel columns, ScrollViewer scroll)
+        {
+            var box = new TextBox
+            {
+                Margin = new Thickness(6, 4, 6, 0),
+                Padding = new Thickness(4, 1, 4, 1),
+                FontSize = 11,
+                ToolTip = "Filter the columns of this table"
+            };
+            box.SetResourceReference(BackgroundProperty, "T.Input");
+            box.SetResourceReference(ForegroundProperty, "T.Text");
+            box.SetResourceReference(Border.BorderBrushProperty, "T.Border");
+
+            // The box lives inside the draggable card, so a click must land in it
+            // instead of starting a drag.
+            box.PreviewMouseLeftButtonDown += (s, e) =>
+            {
+                if (!box.IsKeyboardFocusWithin)
+                {
+                    box.Focus();
+                    e.Handled = true;
+                }
+            };
+
+            box.TextChanged += (s, e) =>
+            {
+                string term = (box.Text ?? string.Empty).Trim();
+                int shown = 0;
+
+                foreach (UIElement child in columns.Children)
+                {
+                    if (!(child is CheckBox check))
+                    {
+                        continue;
+                    }
+
+                    bool visible = term.Length == 0
+                        || (check.Content as string ?? string.Empty)
+                            .IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0;
+
+                    check.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+                    if (visible)
+                    {
+                        shown++;
+                    }
+                }
+
+                // Keep the list from collapsing to nothing while the user types.
+                scroll.MinHeight = shown == 0 ? 18 : 0;
+            };
+
+            return box;
         }
 
         private CheckBox BuildColumnCheck(BuilderTable table, ColumnToken column)

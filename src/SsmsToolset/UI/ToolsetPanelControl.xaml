@@ -214,6 +214,12 @@
                                 <ToggleButton x:Name="ToggleViews"      Content="Views"      Style="{StaticResource TypeToggle}" Click="TypeToggle_Click"/>
                                 <ToggleButton x:Name="ToggleProcedures" Content="Procedures" Style="{StaticResource TypeToggle}" Click="TypeToggle_Click"/>
                                 <ToggleButton x:Name="ToggleFunctions"  Content="Functions"  Style="{StaticResource TypeToggle}" Click="TypeToggle_Click"/>
+                                <CheckBox x:Name="SearchIncludeColumns"
+                                          Content="Include column names"
+                                          Foreground="{DynamicResource T.Text}" FontSize="12"
+                                          VerticalAlignment="Center" Margin="16,0,0,0"
+                                          Click="SearchIncludeColumns_Click"
+                                          ToolTip="Also match tables and views by the names of their columns"/>
                             </StackPanel>
                         </DockPanel>
 
@@ -262,6 +268,9 @@
                                     <Separator/>
                                     <MenuItem Header="Script as CREATE" Click="ScriptCreate_Click"/>
                                     <MenuItem Header="Full definition" Click="ObjectInfo_Click"/>
+                                    <Separator/>
+                                    <MenuItem Header="Copy" Click="CopyCell_Click"/>
+                                    <MenuItem Header="Copy full line" Click="CopyRow_Click"/>
                                 </ContextMenu>
                             </DataGrid.Resources>
                             <DataGrid.RowStyle>
@@ -432,6 +441,12 @@
                                   ColumnHeaderStyle="{StaticResource HeaderStyle}"
                                   CellStyle="{StaticResource CellStyle}"
                                   FontSize="12" RowHeight="24">
+                            <DataGrid.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Copy" Click="CopyCell_Click"/>
+                                    <MenuItem Header="Copy full line" Click="CopyRow_Click"/>
+                                </ContextMenu>
+                            </DataGrid.ContextMenu>
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Column" Binding="{Binding Display}" IsReadOnly="True" Width="190"/>
                                 <DataGridTextColumn Header="Alias"  Binding="{Binding Alias}" Width="120"/>
@@ -561,7 +576,14 @@
                                       SelectionMode="Extended" SelectionUnit="Cell"
                                       HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
                                       ColumnHeaderStyle="{StaticResource HeaderStyle}"
-                                      CellStyle="{StaticResource CellStyle}"/>
+                                      CellStyle="{StaticResource CellStyle}">
+                                <DataGrid.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Copy" Click="CopyCell_Click"/>
+                                        <MenuItem Header="Copy full line" Click="CopyRow_Click"/>
+                                    </ContextMenu>
+                                </DataGrid.ContextMenu>
+                            </DataGrid>
                         </Grid>
                     </Border>
                 </Grid>

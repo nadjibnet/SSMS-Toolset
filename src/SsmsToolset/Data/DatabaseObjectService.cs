@@ -250,6 +250,55 @@ ORDER BY s.name, o.name;";
         }
 
         /// <summary>Escapes LIKE metacharacters so the term matches literally (ESCAPE '\').</summary>
+        /// <summary>
+        /// Object ids of the tables/views that have at least one column whose name
+        /// contains <paramref name="term"/>. One set-based query: the caller merges
+        /// these with its own name matches.
+        /// </summary>
+        public static HashSet<int> SearchColumnOwners(
+            string connectionString,
+            string term,
+            bool tables,
+            bool views)
+        {
+            var owners = new HashSet<int>();
+
+            var typeCodes = new List<string>();
+            if (tables) typeCodes.Add("'U'");
+            if (views) typeCodes.Add("'V'");
+
+            if (typeCodes.Count == 0 || string.IsNullOrWhiteSpace(term))
+            {
+                return owners;
+            }
+
+            // The type codes are a fixed, trusted set — safe to inline; the term is parameterised.
+            string query = $@"
+SELECT DISTINCT c.object_id
+FROM sys.columns AS c
+INNER JOIN sys.objects AS o ON o.object_id = c.object_id
+WHERE o.is_ms_shipped = 0
+  AND o.type IN ({string.Join(",", typeCodes)})
+  AND c.name LIKE @Term ESCAPE '\';";
+
+            using (var connection = new SqlConnection(connectionString))
+            using (var command = new SqlCommand(query, connection))
+            {
+                command.Parameters.AddWithValue("@Term", "%" + EscapeLike(term) + "%");
+                connection.Open();
+
+                using (var reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        owners.Add(reader.GetInt32(0));
+                    }
+                }
+            }
+
+            return owners;
+        }
+
         private static string EscapeLike(string value)
             => value.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_").Replace("[", "\\[");
 
