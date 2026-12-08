@@ -119,6 +119,10 @@ namespace SsmsToolset.UI
             SearchIncludeColumns.IsChecked = ToolsetSettings.SearchIncludeColumns;
             _suppressToggle = false;
 
+            TrackCellClicks(ObjectsGrid);
+            TrackCellClicks(ResultGrid);
+            TrackCellClicks(BuilderGrid);
+
             ApplyColumnsParamsVisibility();
             InitializeBuilder();
             LoadObjectsAsync();
@@ -727,6 +731,60 @@ namespace SsmsToolset.UI
             _columnsHighlightDebounce.Start();
         }
 
+        // ── Copy name (every data grid) ─────────────────────────────────────
+
+        /// <summary>Text of the cell last right-clicked, in whichever grid it was.</summary>
+        private string _lastCellText = string.Empty;
+
+        /// <summary>
+        /// Makes a grid remember the cell under a right-click, so the "Copy name" item
+        /// of its context menu knows which value to copy. Menus live on the grid (or,
+        /// for the objects list, on the row), neither of which carries the cell.
+        /// </summary>
+        private void TrackCellClicks(DataGrid grid)
+            => grid.PreviewMouseRightButtonDown += (s, e) => _lastCellText = CellTextAt(e.OriginalSource as DependencyObject);
+
+        private static string CellTextAt(DependencyObject source)
+        {
+            while (source != null && !(source is DataGridCell))
+            {
+                source = source is Visual || source is System.Windows.Media.Media3D.Visual3D
+                    ? VisualTreeHelper.GetParent(source)
+                    : LogicalTreeHelper.GetParent(source);
+            }
+
+            return source is DataGridCell cell ? CellText(cell) : string.Empty;
+        }
+
+        private static string CellText(DataGridCell cell)
+        {
+            switch (cell.Content)
+            {
+                case TextBlock text: return text.Text;
+                case TextBox box: return box.Text;
+                case CheckBox check: return check.IsChecked == true ? "True" : "False";
+                case ContentPresenter presenter: return presenter.Content?.ToString() ?? string.Empty;
+                default: return cell.Content?.ToString() ?? string.Empty;
+            }
+        }
+
+        private void CopyCellName_Click(object sender, RoutedEventArgs e)
+        {
+            if (string.IsNullOrEmpty(_lastCellText))
+            {
+                return;
+            }
+
+            try
+            {
+                Clipboard.SetText(_lastCellText);
+            }
+            catch (Exception)
+            {
+                // The clipboard can be held by another process; nothing worth a dialog.
+            }
+        }
+
         private void SearchIncludeColumns_Click(object sender, RoutedEventArgs e)
         {
             ToolsetSettings.SearchIncludeColumns = SearchIncludeColumns.IsChecked == true;
@@ -1151,6 +1209,12 @@ namespace SsmsToolset.UI
             copyItem.CommandTarget = grid;
             grid.ContextMenu = new ContextMenu();
             grid.ContextMenu.Items.Add(copyItem);
+
+            var copyNameItem = new MenuItem { Header = "Copy name" };
+            copyNameItem.Click += CopyCellName_Click;
+            grid.ContextMenu.Items.Add(copyNameItem);
+            TrackCellClicks(grid);
+
             return grid;
         }
 
