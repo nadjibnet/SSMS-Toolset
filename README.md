@@ -1,6 +1,6 @@
 # SSMS-Toolset
 
-**Latest release: [v0.5.3](https://github.com/nadjibnet/SSMS-Toolset/releases/tag/0.5.3)** &nbsp;·&nbsp; [⬇ Download VSIX](https://github.com/nadjibnet/SSMS-Toolset/releases/download/0.5.3/SsmsToolset_0.5.3.vsix)
+**Latest release: [v0.5.4](https://github.com/nadjibnet/SSMS-Toolset/releases/tag/0.5.4)** &nbsp;·&nbsp; [⬇ Download VSIX](https://github.com/nadjibnet/SSMS-Toolset/releases/download/0.5.4/SsmsToolset_0.5.4.vsix)
 
 An open-source extension for **SQL Server Management Studio 22** that adds an
 **Azure Data Studio–style set of database tools** to the Object Explorer.

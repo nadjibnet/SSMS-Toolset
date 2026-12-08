@@ -731,53 +731,95 @@ namespace SsmsToolset.UI
             _columnsHighlightDebounce.Start();
         }
 
-        // ── Copy name (every data grid) ─────────────────────────────────────
+        // ── Copy (every data grid) ──────────────────────────────────────────
 
         /// <summary>Text of the cell last right-clicked, in whichever grid it was.</summary>
         private string _lastCellText = string.Empty;
 
+        /// <summary>The row and grid that cell belonged to, for "Copy full line".</summary>
+        private DataGridRow _lastRow;
+
+        private DataGrid _lastGrid;
+
         /// <summary>
-        /// Makes a grid remember the cell under a right-click, so the "Copy name" item
-        /// of its context menu knows which value to copy. Menus live on the grid (or,
+        /// Makes a grid remember the cell under a right-click, so the "Copy" item of
+        /// its context menu knows which value to copy. Menus live on the grid (or,
         /// for the objects list, on the row), neither of which carries the cell.
         /// </summary>
         private void TrackCellClicks(DataGrid grid)
-            => grid.PreviewMouseRightButtonDown += (s, e) => _lastCellText = CellTextAt(e.OriginalSource as DependencyObject);
+        {
+            grid.PreviewMouseRightButtonDown += (s, e) =>
+            {
+                var source = e.OriginalSource as DependencyObject;
+                _lastCellText = CellTextAt(source);
+                _lastRow = Ancestor<DataGridRow>(source);
+                _lastGrid = grid;
+            };
+        }
 
         private static string CellTextAt(DependencyObject source)
+            => Ancestor<DataGridCell>(source) is DataGridCell cell ? CellText(cell) : string.Empty;
+
+        /// <summary>Walks up the tree (visual, then logical) to the nearest T.</summary>
+        private static T Ancestor<T>(DependencyObject source) where T : DependencyObject
         {
-            while (source != null && !(source is DataGridCell))
+            while (source != null && !(source is T))
             {
                 source = source is Visual || source is System.Windows.Media.Media3D.Visual3D
                     ? VisualTreeHelper.GetParent(source)
                     : LogicalTreeHelper.GetParent(source);
             }
 
-            return source is DataGridCell cell ? CellText(cell) : string.Empty;
+            return source as T;
         }
 
-        private static string CellText(DataGridCell cell)
+        private static string CellText(DataGridCell cell) => ContentText(cell.Content);
+
+        private static string ContentText(object content)
         {
-            switch (cell.Content)
+            switch (content)
             {
+                case null: return string.Empty;
                 case TextBlock text: return text.Text;
                 case TextBox box: return box.Text;
                 case CheckBox check: return check.IsChecked == true ? "True" : "False";
                 case ContentPresenter presenter: return presenter.Content?.ToString() ?? string.Empty;
-                default: return cell.Content?.ToString() ?? string.Empty;
+                default: return content.ToString();
             }
         }
 
-        private void CopyCellName_Click(object sender, RoutedEventArgs e)
+        private void CopyCell_Click(object sender, RoutedEventArgs e) => CopyToClipboard(_lastCellText);
+
+        /// <summary>
+        /// Copies every visible cell of the right-clicked row, tab separated — the same
+        /// layout the Query tab's Copy button produces, so it pastes into a sheet.
+        /// </summary>
+        private void CopyRow_Click(object sender, RoutedEventArgs e)
         {
-            if (string.IsNullOrEmpty(_lastCellText))
+            if (_lastRow == null || _lastGrid == null)
+            {
+                return;
+            }
+
+            var values = _lastGrid.Columns
+                .Where(c => c.Visibility == Visibility.Visible)
+                .OrderBy(c => c.DisplayIndex)
+                .Select(c => ContentText(c.GetCellContent(_lastRow)))
+                .ToList();
+
+            CopyToClipboard(string.Join("\t", values));
+        }
+
+        private static void CopyToClipboard(string text)
+        {
+            if (string.IsNullOrEmpty(text))
             {
                 return;
             }
 
             try
             {
-                Clipboard.SetText(_lastCellText);
+                Clipboard.SetText(text);
             }
             catch (Exception)
             {
@@ -1209,11 +1251,6 @@ namespace SsmsToolset.UI
             copyItem.CommandTarget = grid;
             grid.ContextMenu = new ContextMenu();
             grid.ContextMenu.Items.Add(copyItem);
-
-            var copyNameItem = new MenuItem { Header = "Copy name" };
-            copyNameItem.Click += CopyCellName_Click;
-            grid.ContextMenu.Items.Add(copyNameItem);
-            TrackCellClicks(grid);
 
             return grid;
         }

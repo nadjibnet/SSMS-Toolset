@@ -269,7 +269,8 @@
                                     <MenuItem Header="Script as CREATE" Click="ScriptCreate_Click"/>
                                     <MenuItem Header="Full definition" Click="ObjectInfo_Click"/>
                                     <Separator/>
-                                    <MenuItem Header="Copy name" Click="CopyCellName_Click"/>
+                                    <MenuItem Header="Copy" Click="CopyCell_Click"/>
+                                    <MenuItem Header="Copy full line" Click="CopyRow_Click"/>
                                 </ContextMenu>
                             </DataGrid.Resources>
                             <DataGrid.RowStyle>
@@ -442,7 +443,8 @@
                                   FontSize="12" RowHeight="24">
                             <DataGrid.ContextMenu>
                                 <ContextMenu>
-                                    <MenuItem Header="Copy name" Click="CopyCellName_Click"/>
+                                    <MenuItem Header="Copy" Click="CopyCell_Click"/>
+                                    <MenuItem Header="Copy full line" Click="CopyRow_Click"/>
                                 </ContextMenu>
                             </DataGrid.ContextMenu>
                             <DataGrid.Columns>
@@ -577,7 +579,8 @@
                                       CellStyle="{StaticResource CellStyle}">
                                 <DataGrid.ContextMenu>
                                     <ContextMenu>
-                                        <MenuItem Header="Copy name" Click="CopyCellName_Click"/>
+                                        <MenuItem Header="Copy" Click="CopyCell_Click"/>
+                                        <MenuItem Header="Copy full line" Click="CopyRow_Click"/>
                                     </ContextMenu>
                                 </DataGrid.ContextMenu>
                             </DataGrid>
