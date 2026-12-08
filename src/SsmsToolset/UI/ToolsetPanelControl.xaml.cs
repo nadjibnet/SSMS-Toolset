@@ -783,9 +783,51 @@ namespace SsmsToolset.UI
                 case TextBlock text: return text.Text;
                 case TextBox box: return box.Text;
                 case CheckBox check: return check.IsChecked == true ? "True" : "False";
-                case ContentPresenter presenter: return presenter.Content?.ToString() ?? string.Empty;
-                default: return content.ToString();
+                case string plain: return plain;
             }
+
+            // A templated cell (the Columns/Params column, the builder's Sort box, …)
+            // holds a presenter whose Content is the *row* object, so ToString() would
+            // give a type name. Read what is actually rendered instead.
+            if (content is DependencyObject element)
+            {
+                string rendered = RenderedText(element).Trim();
+                if (rendered.Length > 0)
+                {
+                    return rendered;
+                }
+
+                return content is ContentPresenter presenter && presenter.Content is string presented
+                    ? presented
+                    : string.Empty;
+            }
+
+            return content.ToString();
+        }
+
+        /// <summary>Concatenates the text of every text-bearing element below this one.</summary>
+        private static string RenderedText(DependencyObject element)
+        {
+            switch (element)
+            {
+                case TextBlock text: return text.Text;
+                case TextBox box: return box.Text;
+                case CheckBox check: return check.IsChecked == true ? "True" : "False";
+                case ComboBox combo: return combo.Text;
+            }
+
+            var parts = new List<string>();
+            int count = VisualTreeHelper.GetChildrenCount(element);
+            for (int i = 0; i < count; i++)
+            {
+                string part = RenderedText(VisualTreeHelper.GetChild(element, i));
+                if (!string.IsNullOrEmpty(part))
+                {
+                    parts.Add(part);
+                }
+            }
+
+            return string.Join(" ", parts);
         }
 
         private void CopyCell_Click(object sender, RoutedEventArgs e) => CopyToClipboard(_lastCellText);
