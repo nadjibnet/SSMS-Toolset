@@ -222,6 +222,12 @@
                                           Content="In definitions" Style="{StaticResource TypeToggle}"
                                           Margin="8,0,0,0" Click="SearchMode_Click"
                                           ToolTip="Search inside view / procedure / function bodies"/>
+                            <CheckBox x:Name="SearchIncludeColumns" DockPanel.Dock="Right"
+                                      Content="Include column names"
+                                      Foreground="{DynamicResource T.Text}" FontSize="12"
+                                      VerticalAlignment="Center" Margin="10,0,0,0"
+                                      Click="SearchIncludeColumns_Click"
+                                      ToolTip="Also match tables and views by the names of their columns"/>
                             <Grid>
                                 <TextBox x:Name="SearchBox"
                                          Background="{DynamicResource T.Input}" Foreground="{DynamicResource T.Text}"

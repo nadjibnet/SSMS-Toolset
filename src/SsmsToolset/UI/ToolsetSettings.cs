@@ -30,6 +30,7 @@ namespace SsmsToolset.UI
         private static bool _showProcedures = true;
         private static bool _showFunctions = true;
         private static bool _showColumnsParams;
+        private static bool _searchIncludeColumns;
         private static bool _aboutBlinked;
         private static string _scriptsFolder = string.Empty;
         private static bool _scriptsAutoScanEnabled = true;
@@ -85,6 +86,16 @@ namespace SsmsToolset.UI
         {
             get => _showColumnsParams;
             set => Set(ref _showColumnsParams, value);
+        }
+
+        /// <summary>
+        /// Whether an object search also matches tables/views by their column names.
+        /// Off by default: it costs an extra catalog query per search.
+        /// </summary>
+        public static bool SearchIncludeColumns
+        {
+            get => _searchIncludeColumns;
+            set => Set(ref _searchIncludeColumns, value);
         }
 
         /// <summary>
@@ -185,6 +196,9 @@ namespace SsmsToolset.UI
                         case "showcolumnsparams":
                             if (bool.TryParse(value, out bool cp)) _showColumnsParams = cp;
                             break;
+                        case "searchincludecolumns":
+                            if (bool.TryParse(value, out bool sic)) _searchIncludeColumns = sic;
+                            break;
                         case "aboutblinked":
                             if (bool.TryParse(value, out bool ab)) _aboutBlinked = ab;
                             break;
@@ -227,6 +241,7 @@ namespace SsmsToolset.UI
                     $"ShowProcedures={_showProcedures}\r\n" +
                     $"ShowFunctions={_showFunctions}\r\n" +
                     $"ShowColumnsParams={_showColumnsParams}\r\n" +
+                    $"SearchIncludeColumns={_searchIncludeColumns}\r\n" +
                     $"AboutBlinked={_aboutBlinked}\r\n" +
                     $"ScriptsFolder={_scriptsFolder}\r\n" +
                     $"ScriptsAutoScanEnabled={_scriptsAutoScanEnabled}\r\n" +

@@ -116,6 +116,7 @@ namespace SsmsToolset.UI
             ToggleViews.IsChecked = ToolsetSettings.ShowViews;
             ToggleProcedures.IsChecked = ToolsetSettings.ShowProcedures;
             ToggleFunctions.IsChecked = ToolsetSettings.ShowFunctions;
+            SearchIncludeColumns.IsChecked = ToolsetSettings.SearchIncludeColumns;
             _suppressToggle = false;
 
             ApplyColumnsParamsVisibility();
@@ -726,6 +727,12 @@ namespace SsmsToolset.UI
             _columnsHighlightDebounce.Start();
         }
 
+        private void SearchIncludeColumns_Click(object sender, RoutedEventArgs e)
+        {
+            ToolsetSettings.SearchIncludeColumns = SearchIncludeColumns.IsChecked == true;
+            RunSearch();
+        }
+
         private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
         {
             SearchPlaceholder.Visibility =
@@ -738,6 +745,8 @@ namespace SsmsToolset.UI
 
         private void SearchMode_Click(object sender, RoutedEventArgs e)
         {
+            // Definition search works on bodies, so column names add nothing there.
+            SearchIncludeColumns.IsEnabled = SearchInDefinitions.IsChecked != true;
             _searchInDefinitions = SearchInDefinitions.IsChecked == true;
             SearchPlaceholder.Text = _searchInDefinitions
                 ? "Search inside definitions (views, procs, functions)..."
@@ -774,6 +783,32 @@ namespace SsmsToolset.UI
                         ToolsetSettings.ShowProcedures,
                         ToolsetSettings.ShowFunctions));
                     SetObjects(hits);
+                }
+                catch (Exception ex)
+                {
+                    ObjectsStatus.Text = "Search error: " + ex.Message;
+                    return;
+                }
+            }
+            else if (ToolsetSettings.SearchIncludeColumns && term.Length > 0)
+            {
+                // Name matches, plus every table/view carrying a column with that name.
+                // The merge happens here so an object matched by name is never lost.
+                _searchTerm = string.Empty;
+                ObjectsStatus.Text = "Searching names and columns...";
+                try
+                {
+                    HashSet<int> owners = await Task.Run(() => DatabaseObjectService.SearchColumnOwners(
+                        _connectionString,
+                        term,
+                        ToolsetSettings.ShowTables,
+                        ToolsetSettings.ShowViews));
+
+                    string normalized = TextNormalizer.Normalize(term);
+                    SetObjects(_inventory
+                        .Where(o => owners.Contains(o.ObjectId)
+                                    || (o.SearchKey != null && o.SearchKey.Contains(normalized)))
+                        .ToList());
                 }
                 catch (Exception ex)
                 {
